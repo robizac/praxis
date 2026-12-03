@@ -118,7 +118,8 @@ npm run check          # lint + format:check + test
 npm run test:coverage  # testes com cobertura (thresholds embutidos)
 npm run migrate        # aplica migrações (idempotente)
 npm run migrate:legacy # associa dados legados (user_id NULL) a um dono
-npm run stripe:setup   # cria produtos/preços de teste na Stripe e imprime os IDs
+npm run stripe:setup   # cria produtos/preços/Portal na Stripe e imprime os IDs
+npm run stripe:check   # valida chave, preços, webhook e Portal do ambiente
 npm run worker         # worker de lembretes (telegram/e-mail), fora do processo web
 npm run backup         # backup do banco (pg_dump ou VACUUM INTO) com rotação
 npm run backup:test-restore -- --file <backup>  # valida a restauração

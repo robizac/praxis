@@ -22,9 +22,9 @@ Landing /app
 POST /api/billing/checkout { priceId }
    │  cria/reusa Customer (stripe_customer_id em subscriptions)
    ▼
-Stripe Checkout Session (success_url=/app/conta?checkout=ok, cancel_url=/precos)
+Stripe Checkout Session (success_url=/app?checkout=ok, cancel_url=/app?checkout=cancel)
    ▼
-Usuário paga
+Usuário paga (ou inicia o trial de 7 dias)
    ▼
 Stripe webhook → checkout.session.completed / customer.subscription.*
    ▼
@@ -37,6 +37,16 @@ App libera Pro
 (trocar cartão, upgrade/downgrade, cancelar, ver faturas). Sem retorno imediato:
 uso otimista + refresh em foco.
 
+**Cancelamento no app**: `POST /api/billing/cancel` agenda o cancelamento para o
+fim do período (`cancel_at_period_end=true`); `POST /api/billing/resume` desfaz.
+O webhook confirma e o acesso Pro permanece até o fim do período já pago.
+
+O checkout é bloqueado (`503 billing_not_configured`) quando falta
+`STRIPE_WEBHOOK_SECRET` ou quando o `priceId` não pertence ao catálogo. Isso evita
+cobrar o cliente sem conseguir liberar o plano. Uma assinatura ativa também não
+pode ser comprada de novo (`409 already_subscribed`); use o Portal para trocar de
+plano.
+
 ## 10.3 Endpoints da aplicação
 
 | Método | Rota                        | Função                                           |
@@ -45,6 +55,8 @@ uso otimista + refresh em foco.
 | GET    | `/api/billing/subscription` | assinatura do usuário + entitlement              |
 | POST   | `/api/billing/checkout`     | cria Checkout Session                            |
 | POST   | `/api/billing/portal`       | cria sessão do Portal do cliente                 |
+| POST   | `/api/billing/cancel`       | agenda cancelamento no fim do período            |
+| POST   | `/api/billing/resume`       | desfaz o cancelamento agendado                   |
 | POST   | `/webhooks/stripe`          | recebe eventos (raw body, assinatura verificada) |
 
 ## 10.4 Webhooks (fonte da verdade)
@@ -92,9 +104,14 @@ STRIPE_SECRET_KEY=sk_live_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 STRIPE_PRICE_PRO_MONTHLY=price_...
 STRIPE_PRICE_PRO_ANNUAL=price_...
-STRIPE_PORTAL_CONFIG_ID=            # opcional (configuração do portal)
+STRIPE_PORTAL_CONFIG_ID=            # criado por `npm run stripe:setup`
 BILLING_TRIAL_DAYS=7
 ```
+
+`npm run stripe:setup` cria/reutiliza os produtos, preços e a configuração do
+Portal (cancelamento, troca de plano e atualização de cartão) e imprime os IDs.
+Com chave `sk_live_`, exige `-- --live` para evitar cobrança acidental. Depois,
+`npm run stripe:check` valida chave, preços, webhook e Portal contra o ambiente.
 
 ## 10.9 Plano de testes
 
@@ -133,4 +150,26 @@ BILLING_TRIAL_DAYS=7
 - E-mails de cobrança (confirmação, falha, cancelamento) usam
   `src/integrations/email.js` (em dev apenas registra no log).
 - Testes: `test/billing.test.js` (plano efetivo, assinatura inválida, idempotência,
-  ativação → Pro, `past_due` → free, `deleted` → free, checkout/portal com cliente fake).
+  ativação → Pro, `past_due` → free, `deleted` → free, checkout/portal com cliente fake,
+  preço inválido, assinatura duplicada e cancelar/reativar).
+
+## 10.12 Checklist para a primeira venda
+
+1. **Conta Stripe** ativa (dados bancários e documento aprovados) e modo live.
+2. **Preços** criados com `npm run stripe:setup -- --live`; copie
+   `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_ANNUAL` e
+   `STRIPE_PORTAL_CONFIG_ID` para o host.
+3. **Webhook** em `<APP_URL>/webhooks/stripe` com os eventos:
+   `checkout.session.completed`, `customer.subscription.created`,
+   `customer.subscription.updated`, `customer.subscription.deleted`,
+   `invoice.paid`, `invoice.payment_failed`. Copie o signing secret.
+4. **`APP_URL`** pública (https) e **`STRIPE_WEBHOOK_SECRET`** definidos.
+5. **Diagnóstico**: `npm run stripe:check` sem falhas.
+6. **Teste real** (recomendado): cartão de teste em modo teste ou uma compra live
+   de valor baixo com reembolso; confirmar que o plano vira Pro no app e que o
+   cancelamento mantém o acesso até o fim do período.
+7. **E-mail transacional** (`EMAIL_PROVIDER`/`EMAIL_API_KEY`) para verificação de
+   conta, reset de senha e avisos de cobrança. Os recibos saem pela Stripe.
+8. **IA gerenciada** (`MANAGED_OPENAI_API_KEY`) ou orientar o uso de BYOK — sem
+   isso o cliente assina mas não consegue gerar o passo a passo.
+9. **Suporte** publicado (`/contato`) e política de reembolso alinhada aos Termos.

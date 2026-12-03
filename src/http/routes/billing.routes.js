@@ -37,4 +37,20 @@ router.post('/billing/portal', async (req, res, next) => {
   }
 });
 
+router.post('/billing/cancel', async (req, res, next) => {
+  try {
+    res.json(await billingService.cancelSubscription(req.user.id));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/billing/resume', async (req, res, next) => {
+  try {
+    res.json(await billingService.resumeSubscription(req.user.id));
+  } catch (error) {
+    next(error);
+  }
+});
+
 module.exports = router;
