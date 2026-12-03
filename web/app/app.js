@@ -42,9 +42,15 @@ const ui = {
   rev4: document.getElementById('rev4'),
   quotaText: document.getElementById('quotaText'),
   planText: document.getElementById('planText'),
+  planFeatures: document.getElementById('planFeatures'),
+  upgradeActions: document.getElementById('upgradeActions'),
+  manageActions: document.getElementById('manageActions'),
   upgradeProBtn: document.getElementById('upgradeProBtn'),
   upgradeAnnualBtn: document.getElementById('upgradeAnnualBtn'),
   portalBtn: document.getElementById('portalBtn'),
+  cancelSubscriptionBtn: document.getElementById('cancelSubscriptionBtn'),
+  resumeSubscriptionBtn: document.getElementById('resumeSubscriptionBtn'),
+  refreshBillingBtn: document.getElementById('refreshBillingBtn'),
   byokProvider: document.getElementById('byokProvider'),
   byokKey: document.getElementById('byokKey'),
   byokModel: document.getElementById('byokModel'),
@@ -601,21 +607,84 @@ function renderPlan() {
   const sub = state.subscription;
   if (!sub) {
     ui.planText.textContent = 'Plano Free';
+    if (ui.planFeatures) ui.planFeatures.textContent = '';
     return;
   }
 
-  const name = escapeHtml(sub.plan?.name || 'Free');
-  let text = `Plano ${name}`;
-  if (sub.status && sub.status !== 'none') {
-    text += ` • status: ${escapeHtml(sub.status)}`;
+  const plan = sub.plan || { id: 'free', name: 'Free' };
+  let text = `Plano ${plan.name || 'Free'}`;
+  if (sub.status === 'trialing' && sub.trialEnd) {
+    text += ` • teste grátis até ${formatDate(sub.trialEnd)}`;
+  } else if (sub.status && sub.status !== 'none') {
+    text += ` • status: ${sub.status}`;
   }
   if (sub.currentPeriodEnd) {
-    text += ` • até ${escapeHtml(formatDate(sub.currentPeriodEnd))}`;
+    text += ` • até ${formatDate(sub.currentPeriodEnd)}`;
   }
   if (sub.cancelAtPeriodEnd) {
     text += ' • cancelamento agendado';
   }
   ui.planText.textContent = text;
+
+  if (ui.planFeatures) {
+    const features = [];
+    if (plan.aiGenerationsPerMonth) {
+      features.push(`${plan.aiGenerationsPerMonth} gerações de IA/mês`);
+    }
+    if (plan.reminders) {
+      features.push(`${plan.reminders} lembretes ativos`);
+    }
+    if (plan.byok) {
+      features.push('BYOK liberado');
+    }
+    ui.planFeatures.textContent = features.join(' • ');
+  }
+}
+
+/** Mostra as ações de compra ou de gestão conforme o estado da assinatura. */
+function applyBillingActions() {
+  const sub = state.subscription;
+  const entitled = Boolean(sub && sub.entitled);
+  const hasCustomer = Boolean(sub && sub.hasCustomer);
+  const liveSubscription = Boolean(
+    sub && ['active', 'trialing', 'past_due', 'unpaid', 'incomplete'].includes(sub.status)
+  );
+  const proPlan = state.plans.find((item) => item.id === 'pro');
+  const annualPlan = state.plans.find((item) => item.id === 'pro_annual');
+
+  // Assinatura em andamento (inclusive past_due) é gerenciada, não recomprada.
+  if (ui.upgradeActions) {
+    ui.upgradeActions.hidden = liveSubscription;
+  }
+  if (ui.manageActions) {
+    ui.manageActions.hidden = !(liveSubscription || hasCustomer);
+  }
+
+  if (ui.upgradeProBtn) {
+    ui.upgradeProBtn.disabled = !(proPlan && proPlan.purchasable);
+    if (proPlan && proPlan.priceBrl) {
+      const trial = proPlan.trialDays ? ` · ${proPlan.trialDays} dias grátis` : '';
+      ui.upgradeProBtn.textContent = `Assinar Pro (R$${proPlan.priceBrl}/mês${trial})`;
+    }
+  }
+  if (ui.upgradeAnnualBtn) {
+    ui.upgradeAnnualBtn.disabled = !(annualPlan && annualPlan.purchasable);
+    if (annualPlan && annualPlan.priceBrl) {
+      const trial = annualPlan.trialDays ? ` · ${annualPlan.trialDays} dias grátis` : '';
+      ui.upgradeAnnualBtn.textContent = `Assinar Pro Anual (R$${annualPlan.priceBrl}/ano${trial})`;
+    }
+  }
+
+  if (ui.portalBtn) {
+    ui.portalBtn.disabled = !hasCustomer;
+    ui.portalBtn.hidden = !hasCustomer;
+  }
+  if (ui.cancelSubscriptionBtn) {
+    ui.cancelSubscriptionBtn.hidden = !(entitled && sub && !sub.cancelAtPeriodEnd);
+  }
+  if (ui.resumeSubscriptionBtn) {
+    ui.resumeSubscriptionBtn.hidden = !(entitled && sub && sub.cancelAtPeriodEnd);
+  }
 }
 
 function priceIdFor(planId) {
@@ -629,17 +698,23 @@ async function startCheckout(planId) {
     showNotice(ui.accountNotice, 'Pagamentos indisponíveis no momento.');
     return;
   }
+  const buttons = [ui.upgradeProBtn, ui.upgradeAnnualBtn].filter(Boolean);
+  buttons.forEach((button) => {
+    button.disabled = true;
+  });
   try {
     const session = await requestJson('/api/billing/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ priceId })
     });
-    if (session.url) {
-      window.location.href = session.url;
+    if (!session.url) {
+      throw new Error('Não foi possível iniciar o checkout.');
     }
+    window.location.assign(session.url);
   } catch (error) {
     showNotice(ui.accountNotice, error.message || 'Não foi possível iniciar o checkout.');
+    applyBillingActions();
   }
 }
 
@@ -656,6 +731,46 @@ async function openPortal() {
   } catch (error) {
     showNotice(ui.accountNotice, error.message || 'Não foi possível abrir o portal de assinatura.');
   }
+}
+
+async function updateSubscription(path, successMessage) {
+  try {
+    const status = await requestJson(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    if (status && status.plan) {
+      state.subscription = status;
+      renderPlan();
+      applyBillingActions();
+    }
+    showNotice(ui.accountNotice, successMessage);
+  } catch (error) {
+    showNotice(ui.accountNotice, error.message || 'Não foi possível atualizar a assinatura.');
+  }
+}
+
+async function cancelSubscription() {
+  const confirmed = window.confirm(
+    'Cancelar sua assinatura? O acesso Pro continua até o fim do período já pago.'
+  );
+  if (!confirmed) {
+    return;
+  }
+  await updateSubscription(
+    '/api/billing/cancel',
+    'Cancelamento agendado. O acesso Pro continua até o fim do período.'
+  );
+}
+
+async function resumeSubscription() {
+  await updateSubscription('/api/billing/resume', 'Assinatura reativada. Bom uso!');
+}
+
+async function refreshBilling() {
+  await loadAccount();
+  showNotice(ui.accountNotice, 'Status da assinatura atualizado.');
 }
 
 async function loadTelegram() {
@@ -776,18 +891,7 @@ async function loadAccount() {
       ui.byokBaseUrl.value = credential.base_url || '';
     }
 
-    // Habilita/desabilita ações de plano conforme disponibilidade.
-    const proPlan = state.plans.find((item) => item.id === 'pro');
-    const annualPlan = state.plans.find((item) => item.id === 'pro_annual');
-    ui.upgradeProBtn.disabled = !(proPlan && proPlan.purchasable);
-    ui.upgradeAnnualBtn.disabled = !(annualPlan && annualPlan.purchasable);
-    ui.portalBtn.disabled = !(subscription && subscription.hasCustomer);
-    if (proPlan && proPlan.priceBrl) {
-      ui.upgradeProBtn.textContent = `Assinar Pro (R$${proPlan.priceBrl}/mês)`;
-    }
-    if (annualPlan && annualPlan.priceBrl) {
-      ui.upgradeAnnualBtn.textContent = `Assinar Pro Anual (R$${annualPlan.priceBrl}/ano)`;
-    }
+    applyBillingActions();
   } catch (_error) {
     ui.quotaText.textContent = 'Não foi possível carregar o uso agora.';
     ui.planText.textContent = 'Não foi possível carregar o plano agora.';
@@ -1134,8 +1238,10 @@ function handleBillingReturn() {
       ui.accountNotice,
       'Assinatura em processamento. O acesso Pro é liberado assim que o pagamento é confirmado.'
     );
-    // Repete a leitura otimista após o webhook sincronizar.
-    setTimeout(() => loadAccount().catch(() => {}), 4000);
+    // Repete a leitura otimista enquanto o webhook sincroniza (pode levar alguns segundos).
+    [3000, 8000, 15000].forEach((delay) => {
+      setTimeout(() => loadAccount().catch(() => {}), delay);
+    });
   } else if (checkout === 'cancel') {
     showNotice(ui.accountNotice, 'Checkout cancelado. Nenhuma cobrança foi feita.');
   }
@@ -1235,6 +1341,15 @@ ui.removeByokBtn.addEventListener('click', removeByok);
 ui.upgradeProBtn.addEventListener('click', () => startCheckout('pro'));
 ui.upgradeAnnualBtn.addEventListener('click', () => startCheckout('pro_annual'));
 ui.portalBtn.addEventListener('click', openPortal);
+if (ui.cancelSubscriptionBtn) {
+  ui.cancelSubscriptionBtn.addEventListener('click', cancelSubscription);
+}
+if (ui.resumeSubscriptionBtn) {
+  ui.resumeSubscriptionBtn.addEventListener('click', resumeSubscription);
+}
+if (ui.refreshBillingBtn) {
+  ui.refreshBillingBtn.addEventListener('click', refreshBilling);
+}
 ui.telegramLinkBtn.addEventListener('click', generateTelegramCode);
 ui.telegramUnlinkBtn.addEventListener('click', unlinkTelegram);
 ui.saveReminderBtn.addEventListener('click', saveReminderSettings);

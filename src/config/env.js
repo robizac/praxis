@@ -263,6 +263,24 @@ function validate() {
     }
   }
 
+  if (config.stripe.secretKey && !config.stripe.webhookSecret) {
+    warnings.push(
+      'STRIPE_SECRET_KEY definida sem STRIPE_WEBHOOK_SECRET — o checkout fica bloqueado ' +
+        '(cobrar sem webhook não liberaria o plano).'
+    );
+  }
+  if (config.stripe.secretKey && !config.stripe.priceProMonthly && !config.stripe.priceProAnnual) {
+    warnings.push(
+      'STRIPE_SECRET_KEY definida sem STRIPE_PRICE_PRO_MONTHLY/STRIPE_PRICE_PRO_ANNUAL — ' +
+        'nenhum plano fica comprável. Rode `npm run stripe:setup`.'
+    );
+  }
+  if (!config.stripe.secretKey && (config.stripe.webhookSecret || config.stripe.priceProMonthly)) {
+    warnings.push(
+      'Configuração de Stripe parcial: defina STRIPE_SECRET_KEY para habilitar o checkout.'
+    );
+  }
+
   return { errors, warnings };
 }
 

@@ -21,6 +21,16 @@ function isConfigured() {
   return Boolean(config.stripe.secretKey);
 }
 
+/** O webhook é a fonte da verdade: sem ele, um checkout cobraria sem liberar o plano. */
+function hasWebhookSecret() {
+  return Boolean(config.stripe.webhookSecret);
+}
+
+/** Checkout só é liberado quando é possível cobrar E provisionar o plano. */
+function isCheckoutReady() {
+  return isConfigured() && hasWebhookSecret();
+}
+
 function setClient(fake) {
   injected = fake;
 }
@@ -83,6 +93,8 @@ function planForPriceId(priceId) {
 
 module.exports = {
   isConfigured,
+  hasWebhookSecret,
+  isCheckoutReady,
   getStripe,
   setClient,
   resetClient,

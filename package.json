@@ -9,6 +9,7 @@
     "migrate": "node scripts/migrate.js",
     "migrate:legacy": "node scripts/migrate-legacy.js",
     "stripe:setup": "node scripts/stripe-setup.js",
+    "stripe:check": "node scripts/stripe-check.js",
     "worker": "node src/jobs/reminders.worker.js",
     "backup": "node scripts/backup.js",
     "backup:test-restore": "node scripts/backup-restore.js",

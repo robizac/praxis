@@ -105,7 +105,9 @@ BACKUP_RETENTION=7
 4. **Web**: criar serviço apontando para o Dockerfile; porta 3000; healthcheck `/health`.
 5. **Worker**: criar segundo serviço com o mesmo código e comando do worker.
 6. **Migrações**: aplicar no boot do web (ou passo de release).
-7. **Stripe**: registrar webhook `https://<dominio>/webhooks/stripe` para os eventos de 10.4; copiar `whsec_`.
+7. **Stripe**: rodar `npm run stripe:setup -- --live` para criar preços/Portal;
+   registrar webhook `https://<dominio>/webhooks/stripe` para os eventos de 10.4;
+   copiar `whsec_`; validar com `npm run stripe:check`.
 8. **Domínio**: apontar DNS; garantir TLS.
 9. **Monitor**: checar `/health` e `/ready`; raspar `/metrics` com `METRICS_TOKEN`.
 10. **Alertas**: configurar `ALERT_EMAIL` e testar um alerta real.
@@ -135,7 +137,7 @@ restauração trimestral. Detalhes em [14](14-checklist-seguranca-lgpd.md#144-ba
 - [ ] `NODE_ENV=production` e `SESSION_SECRET` forte.
 - [ ] Postgres acessível e migrações aplicadas.
 - [ ] Web e worker no ar; worker processando sem erro.
-- [ ] Webhook Stripe validado (testar evento de teste).
+- [ ] Webhook Stripe validado (testar evento de teste) e `npm run stripe:check` sem falhas.
 - [ ] E-mails transacionais chegando (verificação, reset, cobrança).
 - [ ] `/health` e `/ready` verdes e monitorados.
 - [ ] `/metrics` raspado com `METRICS_TOKEN`; alertas de 5xx/webhook/worker/IA ativos.

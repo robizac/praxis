@@ -1,7 +1,7 @@
 'use strict';
 
 const { config } = require('../config/env');
-const { getPlan, listPublicPlans, BadRequestError, AppError } = require('../domain');
+const { getPlan, listPublicPlans, BadRequestError, ConflictError, AppError } = require('../domain');
 const subscriptionsRepo = require('../repositories/subscriptions.repo');
 const stripeEventsRepo = require('../repositories/stripeEvents.repo');
 const usersRepo = require('../repositories/users.repo');
@@ -23,6 +23,15 @@ const STATUS_MAP = {
 
 /** Status interna considerada "com acesso ao plano pago". */
 const ENTITLED_STATUSES = new Set(['active', 'trialing']);
+
+/** Assinatura que ainda existe na Stripe (não criar uma segunda por cima). */
+const LIVE_SUBSCRIPTION_STATUSES = new Set([
+  'active',
+  'trialing',
+  'past_due',
+  'unpaid',
+  'incomplete'
+]);
 
 function mapStatus(stripeStatus) {
   return STATUS_MAP[stripeStatus] || 'incomplete';
@@ -60,9 +69,11 @@ async function getStatus(userId) {
   const subscription = await subscriptionsRepo.getByUser(userId);
   const planId = effectivePlanId(subscription);
   return {
+    planId,
     plan: getPlan(planId),
     entitled: ENTITLED_STATUSES.has(subscription ? subscription.status : 'none'),
     status: subscription ? subscription.status : 'none',
+    trialDays: config.stripe.trialDays,
     currentPeriodEnd: subscription ? subscription.current_period_end : null,
     cancelAtPeriodEnd: subscription ? subscription.cancel_at_period_end : false,
     trialEnd: subscription ? subscription.trial_end : null,
@@ -73,13 +84,14 @@ async function getStatus(userId) {
 
 /** Catálogo público de planos + disponibilidade de checkout. */
 function getPlans() {
-  const configured = stripe.isConfigured();
+  const checkoutReady = stripe.isCheckoutReady();
   return listPublicPlans().map((plan) => {
     const priceId = stripe.priceIdForPlan(plan.id) || null;
     return {
       ...plan,
       priceId,
-      purchasable: plan.id === 'free' ? false : Boolean(configured && priceId)
+      trialDays: plan.id === 'free' ? 0 : config.stripe.trialDays,
+      purchasable: plan.id === 'free' ? false : Boolean(checkoutReady && priceId)
     };
   });
 }
@@ -104,28 +116,59 @@ async function ensureCustomerId(user) {
   return customer.id;
 }
 
+/** Remove barras finais para não gerar URLs como `https://host//app`. */
+function normalizeBaseUrl(url) {
+  return String(url || config.appUrl || '').replace(/\/+$/, '');
+}
+
 async function createCheckoutSession(user, { priceId, appUrl }) {
+  if (!stripe.hasWebhookSecret()) {
+    throw new AppError('Pagamentos em configuração (STRIPE_WEBHOOK_SECRET ausente).', {
+      status: 503,
+      code: 'billing_not_configured'
+    });
+  }
+
   const resolvedPrice = priceId || stripe.priceIdForPlan('pro');
   if (!resolvedPrice) {
     throw new BadRequestError('priceId é obrigatório (ou defina STRIPE_PRICE_PRO_MONTHLY).');
   }
 
+  const planId = stripe.planForPriceId(resolvedPrice);
+  if (!planId) {
+    throw new BadRequestError('Preço inválido para os planos do PRAXIS.');
+  }
+
+  const existing = await subscriptionsRepo.getByUser(user.id);
+  if (
+    existing &&
+    existing.stripe_subscription_id &&
+    LIVE_SUBSCRIPTION_STATUSES.has(existing.status)
+  ) {
+    throw new ConflictError(
+      'Você já tem uma assinatura ativa. Use "Gerenciar assinatura" para alterar o plano ou cancelar.',
+      'already_subscribed'
+    );
+  }
+
   const customerId = await ensureCustomerId(user);
-  const base = appUrl || config.appUrl;
+  const base = normalizeBaseUrl(appUrl || config.appUrl);
   const client = stripe.getStripe();
 
   const session = await client.checkout.sessions.create({
     mode: 'subscription',
     customer: customerId,
+    client_reference_id: user.id,
     line_items: [{ price: resolvedPrice, quantity: 1 }],
-    success_url: `${base}/?checkout=ok`,
-    cancel_url: `${base}/?checkout=cancel`,
+    allow_promotion_codes: true,
+    success_url: `${base}/app?checkout=ok`,
+    cancel_url: `${base}/app?checkout=cancel`,
     subscription_data: {
-      metadata: { user_id: user.id },
+      metadata: { user_id: user.id, plan: planId },
       trial_period_days: config.stripe.trialDays || undefined
     },
     // O plano só é ativado pelo webhook — nunca pelo success_url.
-    metadata: { user_id: user.id }
+    metadata: { user_id: user.id, plan: planId }
   });
 
   return { id: session.id, url: session.url };
@@ -147,6 +190,41 @@ async function createPortalSession(user, { returnUrl }) {
 
   const session = await stripe.getStripe().billingPortal.sessions.create(params);
   return { url: session.url };
+}
+
+/** Agenda (ou desfaz) o cancelamento no fim do período, sem passar pelo Portal. */
+async function setCancelAtPeriodEnd(userId, cancelAtPeriodEnd) {
+  const subscription = await subscriptionsRepo.getByUser(userId);
+  if (!subscription || !subscription.stripe_subscription_id) {
+    throw new BadRequestError('Nenhuma assinatura ativa encontrada.');
+  }
+
+  try {
+    await stripe.getStripe().subscriptions.update(subscription.stripe_subscription_id, {
+      cancel_at_period_end: cancelAtPeriodEnd
+    });
+  } catch (error) {
+    logger.error(
+      { error: error.message, userId, subscriptionId: subscription.stripe_subscription_id },
+      '[billing] falha ao atualizar cancelamento na Stripe'
+    );
+    throw new AppError('Não foi possível atualizar a assinatura agora. Tente novamente.', {
+      status: 502,
+      code: 'stripe_error'
+    });
+  }
+
+  // Atualização otimista; o webhook `customer.subscription.updated` confirma.
+  await subscriptionsRepo.upsert(userId, { cancelAtPeriodEnd });
+  return getStatus(userId);
+}
+
+async function cancelSubscription(userId) {
+  return setCancelAtPeriodEnd(userId, true);
+}
+
+async function resumeSubscription(userId) {
+  return setCancelAtPeriodEnd(userId, false);
 }
 
 async function findUserIdByCustomer(customerId) {
@@ -230,6 +308,8 @@ async function onSubscriptionDeleted(subscription) {
   }
 
   await subscriptionsRepo.upsert(userId, {
+    plan: 'free',
+    priceId: null,
     status: 'canceled',
     cancelAtPeriodEnd: false,
     currentPeriodEnd: toIso(subscription.current_period_end)
@@ -259,8 +339,12 @@ async function onInvoicePaid(invoice) {
   if (!userId) {
     return;
   }
+  const priceId = invoice.lines?.data?.[0]?.price?.id || null;
+  const planId = stripe.planForPriceId(priceId);
   await subscriptionsRepo.upsert(userId, {
     status: 'active',
+    priceId: priceId || undefined,
+    plan: planId || undefined,
     currentPeriodEnd: toIso(invoice.lines?.data?.[0]?.period?.end || invoice.period_end)
   });
   await sendBillingEmail(
@@ -353,6 +437,9 @@ module.exports = {
   ensureCustomerId,
   createCheckoutSession,
   createPortalSession,
+  setCancelAtPeriodEnd,
+  cancelSubscription,
+  resumeSubscription,
   applyEvent,
   handleWebhook
 };

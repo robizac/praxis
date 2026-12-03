@@ -16,21 +16,12 @@
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="/app/styles.css" />
-    <script>
-      (function () {
-        try {
-          const stored = localStorage.getItem('praxis-theme');
-          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          const theme =
-            stored === 'dark' || stored === 'light' ? stored : prefersDark ? 'dark' : 'light';
-          document.documentElement.dataset.theme = theme;
-        } catch (e) {
-          document.documentElement.dataset.theme = 'light';
-        }
-      })();
-    </script>
+    <script src="/app/theme-init.js"></script>
   </head>
   <body>
     <main class="app">
@@ -57,14 +48,26 @@
           <input id="loginPassword" type="password" autocomplete="current-password" required />
           <button class="button" type="submit">Entrar</button>
           <a id="googleLoginBtn" class="button secondary google-btn" href="/api/auth/google" hidden>
-  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-    <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
-    <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/>
-    <path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/>
-    <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/>
-  </svg>
-  <span>Entrar com Google</span>
-</a>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"
+              />
+              <path
+                fill="#34A853"
+                d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"
+              />
+              <path
+                fill="#EA4335"
+                d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"
+              />
+            </svg>
+            <span>Entrar com Google</span>
+          </a>
           <button class="button secondary" type="button" data-auth-link="forgot">
             Esqueci minha senha
           </button>
@@ -119,7 +122,14 @@
               </svg>
               <span>PRAXIS</span>
             </a>
-            <button id="sidebarToggle" class="sidebar-toggle" type="button" aria-label="Recolher menu">◀</button>
+            <button
+              id="sidebarToggle"
+              class="sidebar-toggle"
+              type="button"
+              aria-label="Recolher menu"
+            >
+              ◀
+            </button>
             <button id="themeToggle" class="theme-toggle" type="button" aria-label="Alternar tema">
               <span class="theme-toggle-icon" aria-hidden="true">◐</span>
               <span class="theme-toggle-label">Tema</span>
@@ -127,17 +137,111 @@
           </div>
           <nav class="nav">
             <div class="nav-section">
-              <a href="#/home" data-nav="home"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg></span><span class="nav-text">Início</span></a>
-              <a href="#/entries" data-nav="entries"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><span class="nav-text">Entradas</span></a>
-              <a href="#/history" data-nav="history"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg></span><span class="nav-text">Histórico</span></a>
-              <a href="#/review" data-nav="review"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12l4 4v12H4z"/><path d="M8 12h8M8 16h5"/></svg></span><span class="nav-text">Revisão Semanal</span></a>
-              <a href="#/account" data-nav="account"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span><span class="nav-text">Conta</span></a>
-              <a href="#/admin" data-nav="admin" hidden><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span><span class="nav-text">Admin</span></a>
+              <a href="#/home" data-nav="home"
+                ><span class="nav-icon"
+                  ><svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M3 10.5L12 3l9 7.5" />
+                    <path d="M5 9.5V20h14V9.5" /></svg></span
+                ><span class="nav-text">Início</span></a
+              >
+              <a href="#/entries" data-nav="entries"
+                ><span class="nav-icon"
+                  ><svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M4 4h16v16H4z" />
+                    <path d="M8 8h8M8 12h8M8 16h5" /></svg></span
+                ><span class="nav-text">Entradas</span></a
+              >
+              <a href="#/history" data-nav="history"
+                ><span class="nav-icon"
+                  ><svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="4" y="3" width="16" height="18" rx="2" />
+                    <path d="M8 7h8M8 11h8M8 15h5" /></svg></span
+                ><span class="nav-text">Histórico</span></a
+              >
+              <a href="#/review" data-nav="review"
+                ><span class="nav-icon"
+                  ><svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M4 4h12l4 4v12H4z" />
+                    <path d="M8 12h8M8 16h5" /></svg></span
+                ><span class="nav-text">Revisão Semanal</span></a
+              >
+              <a href="#/account" data-nav="account"
+                ><span class="nav-icon"
+                  ><svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg></span
+                ><span class="nav-text">Conta</span></a
+              >
+              <a href="#/admin" data-nav="admin" hidden
+                ><span class="nav-icon"
+                  ><svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <circle cx="12" cy="12" r="3" />
+                    <path
+                      d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                    /></svg></span
+                ><span class="nav-text">Admin</span></a
+              >
             </div>
           </nav>
           <div class="user-box">
             <span id="userEmail" class="user-email"></span>
-            <button id="logoutBtn" class="button secondary small" type="button"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></span><span class="nav-text">Sair</span></button>
+            <button id="logoutBtn" class="button secondary small" type="button">
+              <span class="nav-icon"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <path d="M16 17l5-5-5-5" />
+                  <path d="M21 12H9" /></svg></span
+              ><span class="nav-text">Sair</span>
+            </button>
           </div>
         </aside>
 
@@ -251,6 +355,7 @@
           <section id="screen-account" class="screen">
             <h2>Conta</h2>
             <p class="subtitle">Chave de IA e uso do plano.</p>
+            <div id="accountNotice" class="notice"></div>
 
             <div class="card">
               <strong>Uso de IA</strong>
@@ -260,15 +365,31 @@
             <div class="card">
               <strong>Plano</strong>
               <div id="planText" class="meta">Carregando…</div>
-              <div class="row spaced">
+              <div id="planFeatures" class="meta"></div>
+              <div id="upgradeActions" class="row spaced">
                 <button id="upgradeProBtn" class="button" type="button">Assinar Pro</button>
                 <button id="upgradeAnnualBtn" class="button secondary" type="button">
                   Assinar Pro Anual
                 </button>
+              </div>
+              <div id="manageActions" class="row spaced" hidden>
                 <button id="portalBtn" class="button secondary" type="button">
                   Gerenciar assinatura
                 </button>
+                <button id="cancelSubscriptionBtn" class="button secondary" type="button" hidden>
+                  Cancelar assinatura
+                </button>
+                <button id="resumeSubscriptionBtn" class="button" type="button" hidden>
+                  Reativar assinatura
+                </button>
+                <button id="refreshBillingBtn" class="button secondary" type="button">
+                  Atualizar status
+                </button>
               </div>
+              <p class="meta">
+                Pagamento seguro via Stripe. Troque de plano ou cancele quando quiser em "Gerenciar
+                assinatura"; o acesso Pro continua até o fim do período já pago.
+              </p>
             </div>
 
             <h3>Chave de IA (BYOK)</h3>
@@ -379,8 +500,6 @@
                 Trocar senha
               </button>
             </div>
-
-            <div id="accountNotice" class="notice"></div>
           </section>
 
           <section id="screen-admin" class="screen">
@@ -389,21 +508,15 @@
             <div id="adminSummary" class="meta">Carregando…</div>
             <div id="adminUsers"></div>
           </section>
-        </main>
+        </div>
       </div>
-    </div>
+    </main>
 
     <script src="/app/locales/pt-BR.js" defer></script>
     <script src="/app/locales/en.js" defer></script>
     <script src="/app/locales/es.js" defer></script>
     <script src="/app/i18n.js" defer></script>
     <script src="/app/app.js" defer></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () =>
-          navigator.serviceWorker.register('/app/sw.js').catch(() => {})
-        );
-      }
-    </script>
+    <script src="/app/register-sw.js" defer></script>
   </body>
 </html>

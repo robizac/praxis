@@ -229,6 +229,118 @@ test('billing: checkout cria/reusa customer e cria sessão', { skip }, async () 
   }
 });
 
+test(
+  'billing: checkout aponta de volta para o app e usa metadados do plano',
+  { skip },
+  async () => {
+    await db.initDb();
+    const user = await createUser();
+    const restore = withStripeConfig();
+    const previousAppUrl = config.appUrl;
+    config.appUrl = 'https://praxis.example.com/';
+
+    stripe.setClient({
+      customers: { create: async () => ({ id: `cus_${randomUUID()}` }) },
+      checkout: {
+        sessions: {
+          create: async (params) => {
+            assert.equal(params.success_url, 'https://praxis.example.com/app?checkout=ok');
+            assert.equal(params.cancel_url, 'https://praxis.example.com/app?checkout=cancel');
+            assert.equal(params.client_reference_id, user.id);
+            assert.equal(params.subscription_data.metadata.plan, 'pro');
+            assert.equal(params.metadata.plan, 'pro');
+            return { id: 'cs_test_urls', url: 'https://checkout.stripe.test/cs_test_urls' };
+          }
+        }
+      }
+    });
+
+    try {
+      const session = await billingService.createCheckoutSession(user, { priceId: PRICE_PRO });
+      assert.equal(session.url, 'https://checkout.stripe.test/cs_test_urls');
+    } finally {
+      config.appUrl = previousAppUrl;
+      stripe.resetClient();
+      restore();
+    }
+  }
+);
+
+test('billing: checkout rejeita preço fora do catálogo', { skip }, async () => {
+  await db.initDb();
+  const user = await createUser();
+  const restore = withStripeConfig();
+
+  try {
+    await assert.rejects(
+      () => billingService.createCheckoutSession(user, { priceId: 'price_nao_cadastrado' }),
+      (error) => error.status === 400
+    );
+  } finally {
+    restore();
+  }
+});
+
+test('billing: checkout bloqueia assinatura duplicada', { skip }, async () => {
+  await db.initDb();
+  const user = await createUser();
+  const restore = withStripeConfig();
+  const customerId = `cus_${randomUUID()}`;
+  const subscriptionId = `sub_${randomUUID()}`;
+
+  try {
+    await deliver(
+      subscriptionEvent({ userId: user.id, status: 'active', customerId, subscriptionId })
+    );
+    await assert.rejects(
+      () => billingService.createCheckoutSession(user, { priceId: PRICE_PRO }),
+      (error) => error.status === 409 && error.code === 'already_subscribed'
+    );
+  } finally {
+    restore();
+  }
+});
+
+test(
+  'billing: cancelar e reativar assinatura atualiza Stripe e estado local',
+  { skip },
+  async () => {
+    await db.initDb();
+    const user = await createUser();
+    const restore = withStripeConfig();
+    const customerId = `cus_${randomUUID()}`;
+    const subscriptionId = `sub_${randomUUID()}`;
+    const calls = [];
+
+    try {
+      await deliver(
+        subscriptionEvent({ userId: user.id, status: 'active', customerId, subscriptionId })
+      );
+
+      stripe.setClient({
+        subscriptions: {
+          update: async (id, params) => {
+            calls.push({ id, params });
+            return { id, ...params };
+          }
+        }
+      });
+
+      const canceled = await billingService.cancelSubscription(user.id);
+      assert.equal(canceled.cancelAtPeriodEnd, true);
+      assert.equal(calls[0].id, subscriptionId);
+      assert.equal(calls[0].params.cancel_at_period_end, true);
+
+      const resumed = await billingService.resumeSubscription(user.id);
+      assert.equal(resumed.cancelAtPeriodEnd, false);
+      assert.equal(calls[1].params.cancel_at_period_end, false);
+    } finally {
+      stripe.resetClient();
+      restore();
+    }
+  }
+);
+
 test('billing: portal exige assinatura e retorna url', { skip }, async () => {
   await db.initDb();
   const user = await createUser();
